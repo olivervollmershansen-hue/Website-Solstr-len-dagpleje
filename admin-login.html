@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login</title>
+
+    <style>
+        body {
+          font-family: Arial, sans-serif;
+          background: #f5f1eb;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          min-height: 100vh;
+          margin: 0;
+        }
+
+        .login-container {
+          background: white;
+          padding: 35px;
+          border-radius: 15px;
+          box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+          width: 320px;
+        }
+
+        h1 {
+          text-align: center;
+          margin-bottom: 25px;
+        }
+
+        input {
+          width: 100%;
+          padding: 12px;
+          margin: 10px 0;
+          box-sizing: border-box;
+          border: 1px solid #ccc;
+          border-radius: 8px;
+        }
+
+        button {
+          width: 100%;
+          padding: 12px;
+          margin-top: 15px;
+          border: none;
+          border-radius: 8px;
+          background: #8b6f47;
+          color: white;
+          cursor: pointer;
+          font-size: 16px;
+        }
+
+        button:hover {
+          background: #725a38;
+        }
+
+        #errorMessage {
+          color: red;
+          text-align: center;
+          margin-top: 15px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="login-container">
+    <h1>Admin Login</h1>
+
+    <form id="loginForm">
+        <input
+                type="text"
+                id="username"
+                placeholder="Brugernavn"
+                required
+        >
+
+        <input
+                type="password"
+                id="password"
+                placeholder="Password"
+                required
+        >
+
+        <button type="submit">Log ind</button>
+
+        <p id="errorMessage"></p>
+    </form>
+</div>
+
+<script>
+    const loginForm = document.getElementById('loginForm');
+    const errorMessage = document.getElementById('errorMessage');
+
+    loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      try {
+        const response = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ username, password })
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          window.location.href = '/admin.html';
+        } else {
+          errorMessage.textContent = result.message;
+        }
+
+      } catch (error) {
+        errorMessage.textContent = 'Der opstod en fejl. Prøv igen.';
+      }
+    });
+</script>
+
+</body>
+</html>

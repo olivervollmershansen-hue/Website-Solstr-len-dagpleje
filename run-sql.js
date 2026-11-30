@@ -7,7 +7,8 @@ const files = [
   'enlisted_children_table.sql',
   'add_and_remove.sql',
   'automatic_deletion.sql',
-  'automatic_availability_checker.sql'
+  'automatic_availability_checker.sql',
+  'reviews_table.sql'
 ];
 
 async function runSQL() {

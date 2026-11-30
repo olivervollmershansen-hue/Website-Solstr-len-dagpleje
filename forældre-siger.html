@@ -547,90 +547,12 @@
         </p>
     </section>
 
-    <!-- Midlertidige eksempeltekster – erstattes med godkendte anmeldelser, når backend kobles på. -->
-    <section class="ps-reviews-grid" aria-label="Eksempelanmeldelser">
-        <article class="ps-review">
-            <div class="ps-review-top">
-                <span class="ps-stars" aria-label="5 ud af 5 stjerner">★★★★★</span>
-                <span class="ps-sample-tag">Eksempeltekst</span>
-            </div>
-            <h3>En tryg hverdag</h3>
-            <p class="ps-review-text">
-                Vores barn glæder sig til at komme afsted om morgenen.
-                Det betyder meget for os at vide, at dagen bliver fyldt
-                med omsorg, leg og nærvær.
-            </p>
-            <div class="ps-review-byline">
-                <span class="ps-avatar" aria-hidden="true">♥</span>
-                <div>
-                    <p class="ps-author">En glad familie</p>
-                    <p class="ps-date">Midlertidig eksempeltekst</p>
-                </div>
-            </div>
-        </article>
+    <!-- Anmeldelser hentes automatisk fra databasen -->
+    <section class="ps-reviews-grid" id="reviews-container" aria-label="Forældreanmeldelser">
 
-        <article class="ps-review">
-            <div class="ps-review-top">
-                <span class="ps-stars" aria-label="5 ud af 5 stjerner">★★★★★</span>
-                <span class="ps-sample-tag">Eksempeltekst</span>
-            </div>
-            <h3>Plads til at være sig selv</h3>
-            <p class="ps-review-text">
-                Vi oplever en dejlig og rolig hverdag, hvor der er plads
-                til både små eventyr, kreativitet og masser af kram.
-            </p>
-            <div class="ps-review-byline">
-                <span class="ps-avatar" aria-hidden="true">♥</span>
-                <div>
-                    <p class="ps-author">En glad familie</p>
-                    <p class="ps-date">Midlertidig eksempeltekst</p>
-                </div>
-            </div>
-        </article>
-
-        <article class="ps-review">
-            <div class="ps-review-top">
-                <span class="ps-stars" aria-label="5 ud af 5 stjerner">★★★★★</span>
-                <span class="ps-sample-tag">Eksempeltekst</span>
-            </div>
-            <h3>Natur, leg og nærvær</h3>
-            <p class="ps-review-text">
-                Det er skønt, at børnene får lov til at udforske naturen,
-                lege sammen og udvikle sig i deres eget tempo.
-            </p>
-            <div class="ps-review-byline">
-                <span class="ps-avatar" aria-hidden="true">♥</span>
-                <div>
-                    <p class="ps-author">En glad familie</p>
-                    <p class="ps-date">Midlertidig eksempeltekst</p>
-                </div>
-            </div>
-        </article>
-
-        <article class="ps-review">
-            <div class="ps-review-top">
-                <span class="ps-stars" aria-label="5 ud af 5 stjerner">★★★★★</span>
-                <span class="ps-sample-tag">Eksempeltekst</span>
-            </div>
-            <h3>Et hjem med varme</h3>
-            <p class="ps-review-text">
-                Den hjemlige atmosfære og den tætte kontakt giver os
-                ro i maven. Vi føler os altid velkomne.
-            </p>
-            <div class="ps-review-byline">
-                <span class="ps-avatar" aria-hidden="true">♥</span>
-                <div>
-                    <p class="ps-author">En glad familie</p>
-                    <p class="ps-date">Midlertidig eksempeltekst</p>
-                </div>
-            </div>
-        </article>
     </section>
 
-    <p class="ps-demo-disclaimer">
-        Anmeldelserne ovenfor er midlertidige eksempeltekster –
-        ikke udtalelser fra faktiske forældre.
-    </p>
+
 
     <section class="ps-share" aria-labelledby="psFormTitle">
         <div class="ps-share-copy">
@@ -701,9 +623,8 @@
                 <p class="ps-form-message" id="formMessage" role="status" aria-live="polite"></p>
 
                 <p class="ps-privacy">
-                    Dette er indtil videre en visuel demo. Formularen sender
-                    eller gemmer ikke data endnu. Senere kobler vi den til
-                    anmeldelsessystemet og administratorgodkendelsen.
+                    Når I sender en anmeldelse, bliver den gemt og afventer godkendelse,
+                    før den vises på hjemmesiden.
                 </p>
             </form>
         </div>
@@ -717,13 +638,124 @@
 
 <script>
     document.getElementById('currentYear').textContent = new Date().getFullYear();
+    // HENT GODKENDTE ANMELDELSER
+async function loadPublicReviews() {
+    const reviewsContainer = document.getElementById('reviews-container');
+    reviewsContainer.textContent = 'Henter anmeldelser...';
 
-    document.getElementById('reviewDemoForm').addEventListener('submit', function (event) {
-        event.preventDefault();
+    try {
+        const response = await fetch('/api/reviews');
 
-        document.getElementById('formMessage').textContent =
-            'Tak for jeres interesse! Formularen bliver koblet til anmeldelsessystemet senere.';
-    });
+        if (!response.ok) {
+            throw new Error('Kunne ikke hente anmeldelser.');
+        }
+
+        const reviews = await response.json();
+
+        if (reviews.length === 0) {
+            const message = document.createElement('p');
+            message.textContent = 'Der er endnu ingen godkendte anmeldelser.';
+            reviewsContainer.replaceChildren(message);
+            return;
+        }
+
+        reviewsContainer.replaceChildren();
+
+        reviews.forEach(review => {
+            const card = document.createElement('article');
+            card.className = 'ps-review';
+
+            const top = document.createElement('div');
+            top.className = 'ps-review-top';
+
+            const stars = document.createElement('span');
+            stars.className = 'ps-stars';
+            stars.setAttribute('aria-label', `${review.rating} ud af 5 stjerner`);
+            stars.textContent = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
+
+            const heading = document.createElement('h3');
+            heading.textContent = 'En familie fortæller';
+
+            const text = document.createElement('p');
+            text.className = 'ps-review-text';
+            text.textContent = review.review_text;
+
+            const byline = document.createElement('div');
+            byline.className = 'ps-review-byline';
+
+            const avatar = document.createElement('span');
+            avatar.className = 'ps-avatar';
+            avatar.setAttribute('aria-hidden', 'true');
+            avatar.textContent = '♥';
+
+            const details = document.createElement('div');
+
+            const author = document.createElement('p');
+            author.className = 'ps-author';
+            author.textContent = review.reviewer_name;
+
+            const date = document.createElement('p');
+            date.className = 'ps-date';
+
+            const reviewDate = new Date(review.created_at);
+            date.textContent = reviewDate.toLocaleDateString('da-DK');
+
+            details.append(author, date);
+            byline.append(avatar, details);
+
+            card.append(top, heading, text, byline);
+            top.appendChild(stars);
+
+            reviewsContainer.appendChild(card);
+        });
+
+    } catch (error) {
+        reviewsContainer.textContent = 'Anmeldelser kunne ikke hentes lige nu.';
+        console.error(error);
+    }
+}
+
+// Hent anmeldelser når siden åbnes
+loadPublicReviews();
+
+    document.getElementById('reviewDemoForm').addEventListener('submit', async function (event) {
+    event.preventDefault();
+
+    const formMessage = document.getElementById('formMessage');
+    const name = document.getElementById('parentName').value.trim();
+    const rating = document.getElementById('rating').value;
+    const reviewText = document.getElementById('reviewText').value.trim();
+
+    formMessage.textContent = 'Sender anmeldelse...';
+
+    try {
+        const response = await fetch('/api/reviews', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                reviewer_name: name,
+                rating: Number(rating),
+                review_text: reviewText
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'Kunne ikke sende anmeldelsen.');
+        }
+
+        formMessage.textContent = 'Tak for jeres anmeldelse! Den afventer godkendelse ❤️';
+
+        document.getElementById('reviewDemoForm').reset();
+
+    } catch (error) {
+        formMessage.textContent = 'Der opstod en fejl. Prøv igen senere.';
+        console.error(error);
+    }
+});
 </script>
 </body>
 </html>

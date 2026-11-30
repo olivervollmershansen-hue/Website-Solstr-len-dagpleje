@@ -1,9 +1,60 @@
 
 const express = require('express');
 const pool = require('./db');
+const reviewsRouter = require('./reviews');
+const session = require('express-session');
 
 const app = express();
+function requireAdmin(req, res, next) {
+  if (req.session && req.session.isAdmin) {
+    return next();
+  }
+
+  return res.status(401).json({ message: 'Du skal være logget ind.' });
+}
+
 app.use(express.json());
+
+
+app.use(session({
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: false,
+    maxAge: 1000 * 60 * 60 // 1 time
+  }
+}));
+app.post('/api/admin/login', (req, res) => {
+  const { username, password } = req.body;
+
+  if (
+    username === process.env.ADMIN_USERNAME &&
+    password === process.env.ADMIN_PASSWORD
+  ) {
+    req.session.isAdmin = true;
+
+    return res.json({ success: true, message: 'Du er nu logget ind.' });
+  }
+
+  return res.status(401).json({ success: false, message: 'Forkert brugernavn eller password.' });
+
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return res.status(500).json({ message: 'Kunne ikke logge ud.' });
+    }
+
+    res.clearCookie('connect.sid');
+    res.json({ success: true, message: 'Du er logget ud.' });
+  });
+});
+
+app.use('/api/reviews', reviewsRouter);
+
 const PORT = process.env.PORT || 3000;
 
 app.get('/api/availability', async (req, res) => {
@@ -49,7 +100,7 @@ app.get('/api/availability', async (req, res) => {
   }
 });
 // Hent alle indskrevne børn fra Neon
-app.get("/api/children", async (req, res) => {
+app.get("/api/children", requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(
         "SELECT id, name, start_date, end_date FROM enlisted_children ORDER BY start_date"
@@ -67,7 +118,7 @@ app.get("/api/children", async (req, res) => {
 
 
  // TILFØJ ET BARN TIL DATABASEN
-app.post('/api/children', async (req, res) => {
+app.post('/api/children', requireAdmin, async (req, res) => {
   const { name, startDate, endDate } = req.body || {};
 
   // Tjekker at brugeren har udfyldt navn og begge datoer.
@@ -135,7 +186,7 @@ app.post('/api/children', async (req, res) => {
 
 
 // FJERN ET BARN FRA DATABASEN
-app.delete('/api/children/:id', async (req, res) => {
+app.delete('/api/children/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   if (!/^\d+$/.test(id)) {
@@ -179,7 +230,14 @@ app.delete('/api/children/:id', async (req, res) => {
 
 
 
+app.get('/admin.html', (req, res, next) => {
+console.log('Admin adgang:', req.session?.isAdmin);
+  if (req.session && req.session.isAdmin) {
+    return res.sendFile(__dirname + '/admin.html');
+  }
 
+  return res.redirect('/admin-login.html');
+});
 // Serve your existing HTML, CSS and images.
 app.use(express.static(__dirname));
 

@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Krudt, Kram og Krea</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f5f3ef;
+            color: #333;
+        }
+        header {
+            background: #526b58;
+            color: white;
+            padding: 25px 40px;
+        }
+        header h1 {
+            margin: 0;
+        }
+        header p {
+            margin-bottom: 0;
+        }
+        main {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        }
+        .card h3 {
+            margin-top: 0;
+            color: #526b58;
+        }
+        .number {
+            font-size: 35px;
+            font-weight: bold;
+        }
+        .section {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        }
+        h2 {
+            color: #526b58;
+            margin-top: 0;
+        }
+        form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        input, button {
+            padding: 12px;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+        input {
+            border: 1px solid #ccc;
+            width: 100%;
+        }
+        button {
+            border: none;
+            cursor: pointer;
+            background: #526b58;
+            color: white;
+            transition: 0.2s;
+        }
+        button:hover {
+            opacity: 0.85;
+        }
+        .delete-btn {
+            background: #b85c5c;
+        }
+        .refresh-btn {
+            background: #7b8b78;
+            margin-bottom: 15px;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        th, td {
+            padding: 14px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th {
+            background: #f3f5f1;
+        }
+        .message {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 7px;
+            display: none;
+        }
+        .success {
+            background: #e5f3e6;
+            color: #32633b;
+        }
+        .error {
+            background: #f8e5e5;
+            color: #8b3333;
+        }
+        .empty {
+            padding: 20px;
+            text-align: center;
+            color: #777;
+        }
+        @media (max-width: 600px) {
+            header {
+                padding: 20px;
+            }
+            .section {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Admin – Krudt, Kram og Krea</h1>
+    <p>Administrer børn og få overblik over dagplejen</p>
+
+    <button id="logoutButton" style="background: #b85c5c; margin-top: 15px;">
+        Log ud
+    </button>
+</header>
+<main>
+    <div class="dashboard">
+        <div class="card">
+            <h3>Indmeldte børn</h3>
+            <div class="number" id="childrenCount">0</div>
+        </div>
+        <div class="card">
+            <h3>Administration</h3>
+            <p>Administrer indmeldinger og børnenes perioder.</p>
+        </div>
+    </div>
+    <section class="section">
+        <h2>Tilføj barn</h2>
+        <form id="addChildForm">
+            <input
+                    type="text"
+                    id="childName"
+                    placeholder="Barnets navn"
+                    required
+            >
+            <label>
+                Startdato
+                <input type="date" id="startDate" required>
+            </label>
+            <label>
+                Slutdato
+                <input type="date" id="endDate" required>
+            </label>
+            <button type="submit">Tilføj barn</button>
+        </form>
+        <div id="formMessage" class="message"></div>
+    </section>
+    <section class="section">
+        <h2>Indmeldte børn</h2>
+        <button class="refresh-btn" onclick="loadChildren()">
+            Opdater liste
+        </button>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                <tr>
+                    <th>Navn</th>
+                    <th>Startdato</th>
+                    <th>Slutdato</th>
+                    <th>Handling</th>
+                </tr>
+                </thead>
+                <tbody id="childrenTable">
+                <tr>
+                    <td colspan="4">Henter børn...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <!-- ADMIN: ANMELDELSER -->
+
+    <section class="section" id="reviews-section">
+
+        <h2>Forældreanmeldelser</h2>
+
+        <p>Her kan du administrere anmeldelser fra forældre.</p>
+
+        <div id="reviews-container">
+
+            <p>Henter anmeldelser...</p>
+
+        </div>
+
+    </section>
+</main>
+<script>
+    const childrenTable = document.getElementById('childrenTable');
+    const childrenCount = document.getElementById('childrenCount');
+    const addChildForm = document.getElementById('addChildForm');
+    const formMessage = document.getElementById('formMessage');
+    // Formatér dato til dansk visning
+    function formatDate(date) {
+        if (!date) return '-';
+        return new Date(date).toLocaleDateString('da-DK');
+    }
+    // Hent børn fra databasen
+    async function loadChildren() {
+        childrenTable.innerHTML = `
+            <tr>
+                <td colspan="4">Henter børn...</td>
+            </tr>
+        `;
+        try {
+            const response = await fetch('/api/children');
+            if (!response.ok) {
+                throw new Error('Kunne ikke hente børn.');
+            }
+            const children = await response.json();
+            childrenCount.textContent = children.length;
+            if (children.length === 0) {
+                childrenTable.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="empty">
+                            Der er endnu ingen indmeldte børn.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            childrenTable.innerHTML = '';
+            children.forEach(child => {
+                const row = document.createElement('tr');
+                const nameCell = document.createElement('td');
+                nameCell.textContent = child.name;
+                const startCell = document.createElement('td');
+                startCell.textContent = formatDate(child.start_date);
+                const endCell = document.createElement('td');
+                endCell.textContent = formatDate(child.end_date);
+                const actionCell = document.createElement('td');
+                const deleteButton = document.createElement('button');
+                deleteButton.textContent = 'Slet';
+                deleteButton.className = 'delete-btn';
+                deleteButton.addEventListener('click', () => {
+                    deleteChild(child.id, child.name);
+                });
+                actionCell.appendChild(deleteButton);
+                row.appendChild(nameCell);
+                row.appendChild(startCell);
+                row.appendChild(endCell);
+                row.appendChild(actionCell);
+                childrenTable.appendChild(row);
+            });
+        } catch (error) {
+            childrenTable.innerHTML = `
+                <tr>
+                    <td colspan="4" class="empty">
+                        Kunne ikke hente børn. Kontrollér at serveren kører.
+                    </td>
+                </tr>
+            `;
+            console.error(error);
+        }
+    }
+    // Tilføj barn
+    addChildForm.addEventListener('submit', async function(event) {
+        event.preventDefault();
+        const name = document.getElementById('childName').value.trim();
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        if (endDate < startDate) {
+            showMessage('Slutdato skal være efter startdato.', false);
+            return;
+        }
+        try {
+            const response = await fetch('/api/children', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name,
+                    startDate,
+                    endDate
+                })
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || 'Kunne ikke tilføje barnet.');
+            }
+            showMessage('Barnet er tilføjet!', true);
+            addChildForm.reset();
+            await loadChildren();
+        } catch (error) {
+            showMessage(error.message, false);
+        }
+    });
+    // Slet barn
+    async function deleteChild(id, name) {
+        const confirmed = confirm(`Er du sikker på, at du vil slette ${name}?`);
+        if (!confirmed) return;
+        try {
+            const response = await fetch(`/api/children/${id}`, {
+                method: 'DELETE'
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || 'Kunne ikke slette barnet.');
+            }
+            showMessage(`${name} er blevet slettet.`, true);
+            await loadChildren();
+        } catch (error) {
+            showMessage(error.message, false);
+        }
+    }
+    // Vis beskeder
+    function showMessage(message, success) {
+        formMessage.textContent = message;
+        formMessage.className = `message ${success ? 'success' : 'error'}`;
+        formMessage.style.display = 'block';
+        setTimeout(() => {
+            formMessage.style.display = 'none';
+        }, 4000);
+    }
+    // Hent børn ved start
+    loadChildren();
+// HENT ANMELDELSER TIL ADMIN
+async function loadReviews() {
+    const reviewsContainer = document.getElementById('reviews-container');
+
+    reviewsContainer.textContent = 'Henter anmeldelser...';
+
+    try {
+        const response = await fetch('/api/reviews/admin');
+
+        if (!response.ok) {
+            throw new Error('Kunne ikke hente anmeldelser.');
+        }
+
+        const reviews = await response.json();
+
+        if (reviews.length === 0) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'empty';
+            emptyMessage.textContent = 'Der er endnu ingen anmeldelser.';
+
+            reviewsContainer.replaceChildren(emptyMessage);
+            return;
+        }
+
+        reviewsContainer.replaceChildren();
+
+        reviews.forEach(review => {
+            const reviewCard = document.createElement('div');
+            reviewCard.className = 'card';
+            reviewCard.style.marginBottom = '15px';
+
+            const stars = document.createElement('h3');
+            stars.textContent = '⭐'.repeat(review.rating);
+
+            const nameParagraph = document.createElement('p');
+            const nameBold = document.createElement('strong');
+            nameBold.textContent = review.reviewer_name;
+            nameParagraph.appendChild(nameBold);
+
+            const reviewText = document.createElement('p');
+            reviewText.textContent = review.review_text;
+
+            const statusParagraph = document.createElement('p');
+            statusParagraph.textContent = `Status: ${review.status}`;
+
+            const dateParagraph = document.createElement('p');
+            dateParagraph.textContent = formatDate(review.created_at);
+
+            // Knapper til administration
+const buttonsContainer = document.createElement('div');
+buttonsContainer.style.display = 'flex';
+buttonsContainer.style.gap = '10px';
+buttonsContainer.style.flexWrap = 'wrap';
+buttonsContainer.style.marginTop = '15px';
+
+// Godkend-knap
+const approveButton = document.createElement('button');
+approveButton.textContent = 'Godkend';
+approveButton.style.backgroundColor = '#526b58';
+
+approveButton.addEventListener('click', () => {
+    updateReviewStatus(review.id, 'approved');
+});
+
+// Afvis-knap
+const rejectButton = document.createElement('button');
+rejectButton.textContent = 'Afvis';
+rejectButton.style.backgroundColor = '#b85c5c';
+
+rejectButton.addEventListener('click', () => {
+    updateReviewStatus(review.id, 'rejected');
+});
+
+// Slet-knap
+const deleteButton = document.createElement('button');
+deleteButton.textContent = 'Slet';
+deleteButton.className = 'delete-btn';
+
+deleteButton.addEventListener('click', () => {
+    deleteReview(review.id);
+});
+
+// Tilføj knapper
+buttonsContainer.append(approveButton, rejectButton, deleteButton);
+
+// Tilføj alt til anmeldelseskortet
+reviewCard.append(
+    stars,
+    nameParagraph,
+    reviewText,
+    statusParagraph,
+    dateParagraph,
+    buttonsContainer
+);
+
+reviewsContainer.appendChild(reviewCard);
+
+        });
+
+
+
+    } catch (error) {
+        const errorMessage = document.createElement('p');
+        errorMessage.className = 'error';
+        errorMessage.textContent = 'Kunne ikke hente anmeldelser.';
+
+        reviewsContainer.replaceChildren(errorMessage);
+
+        console.error(error);
+    }
+}
+
+// OPDATER STATUS PÅ ANMELDELSE
+async function updateReviewStatus(id, status) {
+    try {
+        const response = await fetch(`/api/reviews/admin/${id}`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'Kunne ikke opdatere anmeldelsen.');
+        }
+
+        alert(status === 'approved'
+            ? 'Anmeldelsen er godkendt!'
+            : 'Anmeldelsen er afvist!');
+
+        await loadReviews();
+
+    } catch (error) {
+        alert(error.message);
+        console.error(error);
+    }
+}
+
+// SLET ANMELDELSE
+async function deleteReview(id) {
+    const confirmed = confirm('Er du sikker på, at du vil slette denne anmeldelse?');
+
+    if (!confirmed) return;
+
+    try {
+        const response = await fetch(`/api/reviews/admin/${id}`, {
+            method: 'DELETE'
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || 'Kunne ikke slette anmeldelsen.');
+        }
+
+        alert('Anmeldelsen er slettet.');
+
+        await loadReviews();
+
+    } catch (error) {
+        alert(error.message);
+        console.error(error);
+    }
+}
+    // Hent anmeldelser, når siden er indlæst
+document.addEventListener('DOMContentLoaded', () => {
+    loadReviews();
+});
+    // LOG UD
+document.getElementById('logoutButton').addEventListener('click', async () => {
+    try {
+        const response = await fetch('/api/admin/logout', {
+            method: 'POST'
+        });
+
+        if (response.ok) {
+            window.location.href = '/admin-login.html';
+        }
+    } catch (error) {
+        console.error('Kunne ikke logge ud:', error);
+    }
+});
+</script>
+
+
+
+</body>
+</html>
