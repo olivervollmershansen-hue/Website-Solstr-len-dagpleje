@@ -1,11 +1,41 @@
-const request = require('supertest');
-const app = require('./server');
-const pool = require('./db');
+process.env.SESSION_SECRET = 'jest-test-session-secret';
+process.env.ADMIN_USERNAME = 'admin';
+process.env.ADMIN_PASSWORD = 'password';
 
 jest.mock('./db', () => ({
     query: jest.fn()
 }));
 
+const request = require('supertest');
+const app = require('./server');
+const pool = require('./db');
+
+const agent = request.agent(app);
+
+const loginAdmin = async () => {
+    const response = await agent
+        .post('/api/admin/login')
+        .send({
+            username: 'admin',
+            password: 'password'
+        });
+
+    expect(response.status).toBe(200);
+};
+describe('POST /api/admin/login', () => {
+
+    test('Afviser login med forkert adgangskode', async () => {
+        const response = await request(app)
+            .post('/api/admin/login')
+            .send({
+                username: 'admin',
+                password: 'forkert-password'
+            });
+
+        expect(response.status).toBe(401);
+    });
+
+});
 afterEach(() => {
     jest.clearAllMocks();
 });
@@ -71,6 +101,37 @@ test('Håndterer fejl fra databasen', async () => {
     });
 });
 });
+describe('Sikkerhed - Admin adgang', () => {
+
+    test('Afviser adgang til børn uden login', async () => {
+        const response = await request(app)
+            .get('/api/children');
+
+        expect(response.status).toBe(401);
+        expect(response.body).toEqual({
+            message: 'Du skal være logget ind.'
+        });
+    });
+
+});
+
+test('Afviser tilføjelse af barn uden login', async () => {
+    const response = await request(app)
+        .post('/api/children')
+        .send({
+            name: 'Test Barn',
+            startDate: '2027-01-10',
+            endDate: '2027-01-20'
+        });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+        message: 'Du skal være logget ind.'
+    });
+
+    expect(pool.query).not.toHaveBeenCalled();
+});
+
 
 describe('GET /api/children', () => {
 
@@ -86,7 +147,10 @@ describe('GET /api/children', () => {
             ]
         });
 
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
+
             .get('/api/children');
 
         expect(response.status).toBe(200);
@@ -94,17 +158,19 @@ describe('GET /api/children', () => {
         expect(response.body[0].name).toBe('Test Barn');
     });
 
-    test('Returnerer en tom liste, hvis der ikke er indskrevne børn', async () => {
-        pool.query.mockResolvedValue({
-            rows: []
-        });
+   test('Returnerer en tom liste, hvis der ikke er indskrevne børn', async () => {
+       pool.query.mockResolvedValue({
+           rows: []
+       });
 
-        const response = await request(app)
-            .get('/api/children');
+       await loginAdmin();
 
-        expect(response.status).toBe(200);
-        expect(response.body).toEqual([]);
-    });
+       const response = await agent
+           .get('/api/children');
+
+       expect(response.status).toBe(200);
+       expect(response.body).toEqual([]);
+   });
 
 });
 
@@ -115,7 +181,9 @@ describe('POST /api/children', () => {
             rows: []
         });
 
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
             .post('/api/children')
             .send({
                 name: 'Test Barn',
@@ -135,7 +203,8 @@ describe('POST /api/children', () => {
     });
 
     test('Afviser et barn uden navn', async () => {
-        const response = await request(app)
+    await loginAdmin();
+        const response = await agent
             .post('/api/children')
             .send({
                 name: '',
@@ -152,7 +221,8 @@ describe('POST /api/children', () => {
     });
 
     test('Afviser et barn uden startdato', async () => {
-        const response = await request(app)
+    await loginAdmin();
+        const response = await agent
             .post('/api/children')
             .send({
                 name: 'Test Barn',
@@ -177,7 +247,9 @@ describe('GET /api/children - Fejl', () => {
     test('Håndterer databasefejl', async () => {
         pool.query.mockRejectedValue(new Error('Database error'));
 
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
             .get('/api/children');
 
         expect(response.status).toBe(500);
@@ -194,8 +266,9 @@ describe('GET /api/children - Fejl', () => {
 describe('POST /api/children - Validering og fejl', () => {
 
     test('Afviser et barn uden slutdato', async () => {
-        const response = await request(app)
-            .post('/api/children')
+    await loginAdmin();
+    const response = await agent
+        .post('/api/children')
             .send({
                 name: 'Test Barn',
                 startDate: '2027-01-10',
@@ -209,7 +282,8 @@ describe('POST /api/children - Validering og fejl', () => {
     });
 
     test('Afviser navn med kun mellemrum', async () => {
-        const response = await request(app)
+    await loginAdmin();
+        const response = await agent
             .post('/api/children')
             .send({
                 name: '   ',
@@ -224,7 +298,8 @@ describe('POST /api/children - Validering og fejl', () => {
     });
 
     test('Afviser ugyldigt datoformat', async () => {
-        const response = await request(app)
+    await loginAdmin();
+        const response = await agent
             .post('/api/children')
             .send({
                 name: 'Test Barn',
@@ -239,7 +314,8 @@ describe('POST /api/children - Validering og fejl', () => {
     });
 
     test('Afviser en dato, der ikke eksisterer', async () => {
-        const response = await request(app)
+    await loginAdmin();
+        const response = await agent
             .post('/api/children')
             .send({
                 name: 'Test Barn',
@@ -254,7 +330,8 @@ describe('POST /api/children - Validering og fejl', () => {
     });
 
     test('Afviser slutdato før startdato', async () => {
-        const response = await request(app)
+    await loginAdmin();
+        const response = await agent
             .post('/api/children')
             .send({
                 name: 'Test Barn',
@@ -270,8 +347,8 @@ describe('POST /api/children - Validering og fejl', () => {
 
     test('Accepterer samme start- og slutdato', async () => {
         pool.query.mockResolvedValue({ rows: [] });
-
-        const response = await request(app)
+await loginAdmin();
+        const response = await agent
             .post('/api/children')
             .send({
                 name: 'Test Barn',
@@ -285,7 +362,9 @@ describe('POST /api/children - Validering og fejl', () => {
     test('Fjerner mellemrum omkring barnets navn', async () => {
         pool.query.mockResolvedValue({ rows: [] });
 
-        await request(app)
+        await loginAdmin();
+
+        await agent
             .post('/api/children')
             .send({
                 name: '  Test Barn  ',
@@ -304,13 +383,15 @@ describe('POST /api/children - Validering og fejl', () => {
             code: '23505'
         });
 
-        const response = await request(app)
-            .post('/api/children')
-            .send({
-                name: 'Test Barn',
-                startDate: '2027-01-10',
-                endDate: '2027-01-20'
-            });
+        await loginAdmin();
+
+       const response = await agent
+           .post('/api/children')
+           .send({
+               name: 'Test Barn',
+               startDate: '2027-01-10',
+               endDate: '2027-01-20'
+           });
 
         expect(response.status).toBe(409);
         expect(response.body).toEqual({
@@ -321,7 +402,9 @@ describe('POST /api/children - Validering og fejl', () => {
     test('Håndterer databasefejl ved tilføjelse', async () => {
         pool.query.mockRejectedValue(new Error('Database error'));
 
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
             .post('/api/children')
             .send({
                 name: 'Test Barn',
@@ -351,7 +434,9 @@ describe('DELETE /api/children/:id', () => {
                 rows: [{ message: 'Person deleted successfully.' }]
             });
 
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
             .delete('/api/children/1');
 
         expect(response.status).toBe(200);
@@ -361,7 +446,9 @@ describe('DELETE /api/children/:id', () => {
     });
 
     test('Afviser et ugyldigt barn-ID', async () => {
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
             .delete('/api/children/abc');
 
         expect(response.status).toBe(400);
@@ -377,7 +464,9 @@ describe('DELETE /api/children/:id', () => {
             rows: []
         });
 
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
             .delete('/api/children/999');
 
         expect(response.status).toBe(404);
@@ -389,7 +478,9 @@ describe('DELETE /api/children/:id', () => {
     test('Håndterer databasefejl ved sletning', async () => {
         pool.query.mockRejectedValue(new Error('Database error'));
 
-        const response = await request(app)
+        await loginAdmin();
+
+        const response = await agent
             .delete('/api/children/1');
 
         expect(response.status).toBe(500);
